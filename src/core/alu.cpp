@@ -1,11 +1,11 @@
-#include <cassert>
-
 #include "nf/core/alu.hpp"
+#include <cassert>
 #include "nf/isa/decoder.hpp"
 
-using nf::isa::Mnemonic;
 
 namespace nf::core {
+
+using nf::isa::Mnemonic;
 
 constexpr uint32_t kOverflow = 0xFFFFFFFF;
 constexpr int32_t kInt32Min = 0x80000000;   // -2^31

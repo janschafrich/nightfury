@@ -20,6 +20,7 @@ Graduate computer engineer, working as a Formal Verification Engineer on Arm app
 - When reviewing code, be pedantic about software engineering best practices
 - When discussing the implementation of micro-architectural features, compare how they are implemented differently in a simulator compared to the RTL
 - This is a learning project: instead of producing the entire solution sketch out the skeleton (i.e. class or function names) and let the user fill in the rest
+- When writing code, you are not allowed to write any comments. 
 
 # Project
 
@@ -31,8 +32,11 @@ Nightfury: a cycle-accurate RV32IM CPU microarchitecture simulator (5-stage in-o
 # Current status
 
 - Milestone 1 complete: functional-only interpreter, verified against `riscv-tests` (commit 3eba876)
-- In progress: Milestone 2 — 5-stage pipeline assuming no hazards; `src/pipeline/pipeline.cpp` is early
-- Out of scope until their milestone: hazard stalling, forwarding, branch prediction, caches, perf counters
+- Complete: — 5-stage pipeline, that lacks hazard handling
+- Current work: hazard handling
+-   control hazard: stalling
+-   data hazard: RAW: forwarding, 
+- Later: branch prediction, caches, perf counters
 
 # Commands
 

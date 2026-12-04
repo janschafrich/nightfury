@@ -132,5 +132,68 @@ Nightfury does not simulate writes to these registers.
 
 
 
+# Hazard Handling
+
+- Current work: hazard handling
+-   control hazard: stalling
+
+## Data hazards:
+
+- RAR: no handling necessary
+
+All register reads are performed during DE stage, while register write are only performed in WB stage. If a younger instruction in DE depends on the result produced by an older instruction currently in EX, MEM or WB, the microarchitecture must ensure that it reads the result and not an outdated version of the register. 
+What:
+We need to detect dependent instructions, until the register file is updated with the result and standard reads will return the correct value for destination register. 
+- EX, MEM, and WB report to DE the destination register of their current instruction
+- if at least one source register of DE's instruction matches, DE stalls.
+- Alternatively, the new value is forwarded from EX, MEM or WB to DE. 
+
+Should we have separate communication channels going from WB, MEM, EX to DE?
+
+
+### Read After Write: forwarding
+- add r3, --, --;
+- add --, --, r3;
+forward alu result from WB/MEM to EX.
+
+Load Use:
+lb r3, --, --;
+add --, --, r3;
+forward mem result from MEM to EX
+
+lb r3, --, --;
+sb r4, 0x(r3);
+forward mem result from WB to MEM?
+
+### Write After Write
+
+add r3, --, --;
+add r3, --, --;
+No control logic to handle WAW hazards required. 
+<!-- resolution: stall (avoid renaming, due to complexity) -->
+
+
+### Write After Read: 
+lb --, r2, --;
+add r2, --, --;
+
+In the current implementation all register file reads are performed in DE stage and then propagated through the pipeline.
+The load can't be affected by add, because 
+1. Load has read R2 already in DE. 
+2. Add does not write R2 until the add reaches WB.
+
+No control logic to handle WAR hazards required. 
+
+## CSR
+
+For simplicity, CSR hazards are resolve by stalling. 
+A back-to-back CSR (csrrw, csrrs) will cost 2 bubbles. 
+No forwarding logic is implemented.
+
+## Placement of Hazard Detection and Resolution
+
+RTL: forward logic sits around the datapath, in EX stage
+Simulator:
+
 
 

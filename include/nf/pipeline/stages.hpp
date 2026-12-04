@@ -10,7 +10,7 @@
 namespace nf::pipeline {
 
 using nf::pipeline::PipelineLatch;
-using nf::pipeline::FetchPacket;
+// using nf::pipeline::FetchPacket;
 using nf::pipeline::Redirect;
 
 class FetchStage {
@@ -29,10 +29,11 @@ class DecodeStage {
     public:
         bool Ready() const { return true; }     // multi cycle EX will require RAW hazard handling
         void Evaluate (
-            PipelineLatch<FetchPacket>    &if_id,
-            PipelineLatch<DecodePacket>   &id_ex,
-            const core::RegisterFile      &regfile,
-            const bool                    csm_ready
+            PipelineLatch<FetchPacket>          &if_id,
+            PipelineLatch<DecodePacket>         &id_ex,
+            const PipelineLatch<ExecutePacket>  &ex_mem,    // hazard detection
+            const core::RegisterFile            &regfile,
+            const bool                          csm_ready
         );
 };
 
@@ -40,10 +41,11 @@ class ExecuteStage {
     public:
         bool Ready() const { return true; }
         Redirect Evaluate (
-            PipelineLatch<DecodePacket>     &id_ex,
-            PipelineLatch<ExecutePacket>    &ex_mem,
-            const core::CsrFile             &csrs,
-            const bool                      csm_ready
+            PipelineLatch<DecodePacket>         &id_ex,     // consumed
+            PipelineLatch<ExecutePacket>        &ex_mem,    // produced
+            const PipelineLatch<MemoryPacket>   &mem_wb,    // hazard detection
+            const core::CsrFile                 &csrs,
+            const bool                          csm_ready
         );
     };
     

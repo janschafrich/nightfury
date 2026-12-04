@@ -2,6 +2,7 @@
 #include "nf/pipeline/pipeline.hpp"
 #include "nf/pipeline/latch.hpp"
 #include "nf/pipeline/payloads.hpp"
+#include "nf/pipeline/hazard.hpp"
 #include "nf/core/register_file.hpp"
 #include "nf/isa/decoder.hpp"
 
@@ -9,14 +10,18 @@
 namespace nf::pipeline {
 
 using nf::isa::Mnemonic;
+using nf::pipeline::LoadUseStall;
+using nf::pipeline::CsrStall;
     // decode instruction
     // read register file
 void DecodeStage::Evaluate(
-    pipeline::PipelineLatch<FetchPacket>    &if_id,
-    pipeline::PipelineLatch<DecodePacket>   &id_ex,
-    const core::RegisterFile                &regfile,
-    const bool                              csm_ready
+    pipeline::PipelineLatch<FetchPacket>            &if_id,
+    pipeline::PipelineLatch<DecodePacket>           &id_ex,
+    const pipeline::PipelineLatch<ExecutePacket>    &ex_mem,
+    const core::RegisterFile                        &regfile,
+    const bool                                      csm_ready
 ) {
+    
     if (!csm_ready) {
         if_id.Stall();
         return;
@@ -29,6 +34,13 @@ void DecodeStage::Evaluate(
 
     isa::Decoder decoder;
     DecodedInstruction inst_dec = decoder.Decode(if_id.Q().raw_word);
+
+    // Hazard detection
+    if (LoadUseStall(inst_dec, id_ex) || CsrStall(inst_dec, id_ex, ex_mem)) {
+        if_id.Stall();
+        id_ex.SetNop();
+        return;
+    }
 
     DecodePacket pkt;
     CsrPayload   csr;

@@ -11,6 +11,7 @@ add_library(nf-core STATIC
     pipeline/execute.cpp
     pipeline/memory.cpp
     pipeline/writeback.cpp
+    pipeline/hazard.cpp
     mem/memory.cpp
     loader/elf_loader.cpp
     sim/simulator.cpp

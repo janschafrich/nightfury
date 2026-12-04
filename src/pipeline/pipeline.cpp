@@ -65,12 +65,12 @@ nf::core::StepResult Pipeline::Tick() {
 
     mem_.Evaluate(ex_mem_, mem_wb_, memory_, wb_ready, tohost_addr_);
 
-    Redirect ex_redir = ex_.Evaluate(id_ex_, ex_mem_, csrs_, mem_ready);
+    Redirect ex_redir = ex_.Evaluate(id_ex_, ex_mem_, mem_wb_, csrs_, mem_ready);
     if (ex_redir.valid){
         id_ex_.Squash();
     }
 
-    de_.Evaluate(if_id_, id_ex_, regfile_, ex_ready);
+    de_.Evaluate(if_id_, id_ex_, ex_mem_, regfile_, ex_ready);
     
     // PC Mux
     const Redirect redirect = wb_redir.valid ? wb_redir : ex_redir; // older instruction has prio
