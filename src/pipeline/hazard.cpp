@@ -40,7 +40,7 @@ bool CsrStall(const DecodedInstruction &csm,
               const PipelineLatch<ExecutePacket> &prd2) {
     
     // CSR Writes are read-modify-write. 
-    // The write will only be correct if reads the most recent version of the CSR.
+    // The CSR write will only be correct if the inst reads the most recent version of the CSR.
     bool csm_is_csr = ToWbAction(csm.mnemonic) == WbAction::kWrite;
     bool stall1 = prd1.Valid() && prd1.Q().csr.action == WbAction::kWrite;
     bool stall2 = prd2.Valid() && prd2.Q().csr.action == WbAction::kWrite;
@@ -49,24 +49,30 @@ bool CsrStall(const DecodedInstruction &csm,
 }
 
 // Mux: forward ALU or MEM result or if opportunity, else read RF
-void ForwardOperand(const PipelineLatch<ExecutePacket> &prd_alu,
-                    const PipelineLatch<MemoryPacket> &prd_mem,
+void ForwardOperand(const PipelineLatch<ExecutePacket> &ex_mem,
+                    const PipelineLatch<MemoryPacket> &mem_wb,
                     const uint8_t rs,
                     uint32_t &val) {
 
-    // Youngest of the older instructions (newest version) forwards its value
+    // rs and val are currently in DE
+    
     // Forward ALU result or target address
-    bool is_alu_op = prd_alu.Valid() && !prd_alu.Q().is_load && !prd_alu.Q().is_store && prd_alu.Q().csr.action == WbAction::kNone;
-    bool alu_match = prd_alu.Valid() && (prd_alu.Q().rd != 0) && (prd_alu.Q().rd == rs);
-    bool mem_match = prd_mem.Valid() && (prd_mem.Q().rd != 0) && (prd_mem.Q().rd == rs);
-    bool not_csr   = prd_mem.Q().csr.action == WbAction::kNone;
-
-    // Forward if match
-    if (is_alu_op && alu_match && not_csr) {
-        val = prd_alu.Q().alu_result;
-    } else if (mem_match && not_csr) 
-        val = prd_mem.Q().wb_data;
+    if (ex_mem.Valid()) {
+        const ExecutePacket &p = ex_mem.Q();
+        // Stores don't produce anything (no rd) that could cause a hazard, no guard needed.
+        if (!p.is_load && p.rd != 0 && p.rd == rs) {
+            val = p.alu_result;
+            return; // Youngest of the older instructions (newest version) forwards its value
+        }
     }
 
+    // Load Use hazard
+    if (mem_wb.Valid()) {
+        const MemoryPacket &p = mem_wb.Q();
+        if (p.rd != 0 && p.rd == rs) {
+            val = p.wb_data;
+        }
+    }
+}
 
 } // namespace pipeline::hazard 

@@ -18,6 +18,7 @@ add_executable(nf-unit-tests
     test_simulator.cpp
     test_pipeline.cpp
     test_latch.cpp
+    test_hazard_forwarding.cpp
 )
 target_link_libraries(nf-unit-tests PRIVATE nf-core Catch2::Catch2WithMain)
 

@@ -10,6 +10,11 @@
 namespace nf::pipeline {
 
 using nf::pipeline::ForwardOperand;
+using nf::isa::Mnemonic;
+using nf::core::AluOp;
+using nf::core::ToAluOp;
+using nf::core::Compute;
+using nf::core::CsrUpdate;
     // ALU
     // branch resolution
     // CSR old value?
@@ -35,7 +40,7 @@ Redirect ExecuteStage::Evaluate(
         return {redirect.valid  = false};
     }
 
-    // ForwardOperand
+    // Detect hazard and forward operand 
     uint32_t rs1_val = id_ex.Q().rs1_val;
     uint32_t rs2_val = id_ex.Q().rs2_val;
     ForwardOperand(ex_mem, mem_wb, inst.rs1, rs1_val);
@@ -45,11 +50,11 @@ Redirect ExecuteStage::Evaluate(
 
     const uint16_t csr_addr    = id_ex.Q().csr.addr;
     const uint32_t csr_old_val = csrs.Read(csr_addr);
-    uint32_t csr_operand       = id_ex.Q().csr.val;
+    uint32_t       csr_operand = id_ex.Q().csr.val;
     const bool csr_reg_form =
-        inst.mnemonic == isa::Mnemonic::kCsrrw ||
-        inst.mnemonic == isa::Mnemonic::kCsrrs ||
-        inst.mnemonic == isa::Mnemonic::kCsrrc;
+        inst.mnemonic == Mnemonic::kCsrrw ||
+        inst.mnemonic == Mnemonic::kCsrrs ||
+        inst.mnemonic == Mnemonic::kCsrrc;
     if (csr_reg_form) {
         csr_operand = rs1_val;
     }
@@ -59,35 +64,35 @@ Redirect ExecuteStage::Evaluate(
     } 
     else if (inst.is_control) {
         // JAL // RISCV spec section 2.5.1
-        if (inst.mnemonic == isa::Mnemonic::kJal) {
+        if (inst.mnemonic == Mnemonic::kJal) {
             redirect.valid  = true;
             redirect.pc     = id_ex.Q().pc + inst.imm;      // jump
             alu_result      = id_ex.Q().pc + 4;             // link
         } 
-        else if (inst.mnemonic == isa::Mnemonic::kJalr) {
+        else if (inst.mnemonic == Mnemonic::kJalr) {
             redirect.valid  = true;
             redirect.pc     = rs1_val + inst.imm; // jump             
             alu_result      = id_ex.Q().pc + 4;             // link
                         
         } 
         else if (inst.format == isa::Format::kB) {
-            nf::core::AluOp alu_op = nf::core::ToAluOp(inst.mnemonic);
-            redirect.valid         = nf::core::Compute(alu_op, rs1_val, rs2_val);
-            redirect.pc            = id_ex.Q().pc + inst.imm;
+            AluOp alu_op    = ToAluOp(inst.mnemonic);
+            redirect.valid  = Compute(alu_op, rs1_val, rs2_val);
+            redirect.pc     = id_ex.Q().pc + inst.imm;
         }
     }
     else if (inst.is_alu) {
-        nf::core::AluOp alu_op = nf::core::ToAluOp(inst.mnemonic);
-        alu_result             = nf::core::Compute(alu_op, rs1_val, rs2_val);
+        AluOp alu_op = ToAluOp(inst.mnemonic);
+        alu_result   = Compute(alu_op, rs1_val, rs2_val);
     } 
-    else if (inst.mnemonic == isa::Mnemonic::kLui) {
-        alu_result = inst.imm;
+    else if (inst.mnemonic == Mnemonic::kLui) {
+        alu_result  = inst.imm;
     }
-    else if (inst.mnemonic == isa::Mnemonic::kAuipc) {
-        alu_result = id_ex.Q().pc + inst.imm;
+    else if (inst.mnemonic == Mnemonic::kAuipc) {
+        alu_result  = id_ex.Q().pc + inst.imm;
     }
     else if (id_ex.Q().csr.action == WbAction::kWrite) {
-        alu_result = csr_old_val;
+        alu_result  = csr_old_val;       // Old CSR value is written into rd
     }
     
     ExecutePacket pkt;
@@ -103,7 +108,7 @@ Redirect ExecuteStage::Evaluate(
     pkt.sign_extend = inst.sign_extend;
     pkt.csr.action  = id_ex.Q().csr.action;
     pkt.csr.addr    = id_ex.Q().csr.addr;
-    pkt.csr.val     = nf::core::CsrUpdate(inst.mnemonic, csr_old_val, csr_operand);
+    pkt.csr.val     = CsrUpdate(inst.mnemonic, csr_old_val, csr_operand);
     ex_mem.Set(pkt);
 
     return redirect;

@@ -152,43 +152,53 @@ Should we have separate communication channels going from WB, MEM, EX to DE?
 
 
 ### Read After Write: forwarding
-- add r3, --, --;
-- add --, --, r3;
-forward alu result from WB/MEM to EX.
+- add x3, --, --;
+- add --, --, x3;
+Forward alu result from MEM to EX.
+Forwarding from WB to EX then never is necessary.
 
 Load Use:
-lb r3, --, --;
-add --, --, r3;
+lb x3, --, --;
+add --, --, x3;
 forward mem result from MEM to EX
 
-lb r3, --, --;
-sb r4, 0x(r3);
+lb x3, --, --;
+sb x4, 0x(x3);
 forward mem result from WB to MEM?
+
+Stores don't produce anything (no rd) that could cause a hazard:
+sb x3, --;      // rs1, rs2
+add x3, x3, x2; // no hazard
 
 ### Write After Write
 
-add r3, --, --;
-add r3, --, --;
+add x3, --, --;
+sub x3, --, --;
+The older (sub) and younger (add) instruction can produce their results, without requiring each other. 
+Since the pipeline is in-order r3 is guaranteed to be updated in program order.
 No control logic to handle WAW hazards required. 
-<!-- resolution: stall (avoid renaming, due to complexity) -->
-
 
 ### Write After Read: 
-lb --, r2, --;
-add r2, --, --;
+lb --, x2, --;
+add x2, --, --;
 
-In the current implementation all register file reads are performed in DE stage and then propagated through the pipeline.
-The load can't be affected by add, because 
-1. Load has read R2 already in DE. 
-2. Add does not write R2 until the add reaches WB.
-
+In the current implementation all register file reads are performed in DE, while register file writes only happen in WB.
+The load can't be affected by add, because Load (csm) has read R2 already in DE, but Add will only update R2 once it has reached WB.
 No control logic to handle WAR hazards required. 
 
 ## CSR
 
 For simplicity, CSR hazards are resolve by stalling. 
-A back-to-back CSR (csrrw, csrrs) will cost 2 bubbles. 
-No forwarding logic is implemented.
+The following back-to-back CSR (csrrw, csrrs) will cost 2 bubbles:`
+csrrw, x1, ...;
+csrrw, .., x1, ..;
+
+Forwarding from CSR instructions to non-CSR instructions is supported via the regular forwarding path.
+E.g. the following scenario Nightfury will forward correctly:
+```
+csrrw x1, ...
+add   .., x1, ..
+```
 
 ## Placement of Hazard Detection and Resolution
 
